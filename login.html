@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PhishBot – Login</title>
+<style>
+/* ═══════════════════════════════════════════════════════
+   BASE
+═══════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0A0F1F;
+  --surface:rgba(255,255,255,.04);
+  --border:rgba(0,212,255,.18);
+  --neon:#00D4FF;
+  --neon2:#00FF94;
+  --danger:#FF4C6A;
+  --text:#E8F4FF;
+  --muted:#5A7A99;
+  --radius:16px;
+}
+html,body{height:100%;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+/* ═══════════════════════════════════════════════════════
+   CANVAS BACKGROUND
+═══════════════════════════════════════════════════════ */
+#bg-canvas{position:fixed;inset:0;z-index:0}
+
+/* scanning line */
+.scan-line{
+  position:fixed;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(0,212,255,.6),transparent);
+  z-index:1;animation:scan 6s linear infinite;pointer-events:none;
+}
+@keyframes scan{0%{top:-2px;opacity:0}5%{opacity:1}95%{opacity:1}100%{top:100%;opacity:0}}
+
+/* ═══════════════════════════════════════════════════════
+   PAGE LAYOUT
+═══════════════════════════════════════════════════════ */
+.page{
+  position:relative;z-index:2;
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding:24px;
+}
+
+/* ═══════════════════════════════════════════════════════
+   CARD
+═══════════════════════════════════════════════════════ */
+.card{
+  width:100%;max-width:440px;
+  background:rgba(10,15,35,.75);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border:1px solid var(--border);
+  border-radius:24px;
+  padding:48px 40px 40px;
+  box-shadow:0 0 60px rgba(0,212,255,.08),0 24px 80px rgba(0,0,0,.6);
+  animation:slideUp .7s cubic-bezier(.22,.68,0,1.2) both;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}
+
+/* corner accents */
+.card::before,.card::after{
+  content:'';position:absolute;width:60px;height:60px;
+  border-color:var(--neon);border-style:solid;pointer-events:none;
+}
+.card::before{top:-1px;left:-1px;border-width:2px 0 0 2px;border-radius:24px 0 0 0}
+.card::after {bottom:-1px;right:-1px;border-width:0 2px 2px 0;border-radius:0 0 24px 0}
+
+/* ═══════════════════════════════════════════════════════
+   LOGO
+═══════════════════════════════════════════════════════ */
+.logo-wrap{text-align:center;margin-bottom:28px}
+.shield{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:80px;height:80px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,212,255,.15),transparent 70%);
+  border:2px solid rgba(0,212,255,.4);
+  font-size:2.4rem;
+  box-shadow:0 0 30px rgba(0,212,255,.3),inset 0 0 20px rgba(0,212,255,.08);
+  animation:pulse 3s ease-in-out infinite;
+  position:relative;
+}
+.shield::after{
+  content:'';position:absolute;inset:-6px;border-radius:50%;
+  border:1px solid rgba(0,212,255,.15);
+  animation:rotate 8s linear infinite;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 30px rgba(0,212,255,.3),inset 0 0 20px rgba(0,212,255,.08)}50%{box-shadow:0 0 50px rgba(0,212,255,.55),inset 0 0 30px rgba(0,212,255,.15)}}
+@keyframes rotate{to{transform:rotate(360deg)}}
+
+.brand{margin-top:14px}
+.brand h1{font-size:2rem;font-weight:800;letter-spacing:2px;background:linear-gradient(90deg,#00D4FF,#00FF94);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.brand p{font-size:.78rem;color:var(--muted);letter-spacing:1.5px;margin-top:4px;text-transform:uppercase}
+
+/* ═══════════════════════════════════════════════════════
+   STATUS BAR
+═══════════════════════════════════════════════════════ */
+.status-bar{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.12);
+  border-radius:8px;padding:8px 14px;margin-bottom:28px;font-size:.75rem;color:var(--muted);
+}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--neon2);box-shadow:0 0 8px var(--neon2);flex-shrink:0;animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ═══════════════════════════════════════════════════════
+   FORM FIELDS
+═══════════════════════════════════════════════════════ */
+.field{margin-bottom:18px}
+.field label{display:block;font-size:.73rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:7px}
+.input-wrap{position:relative;display:flex;align-items:center}
+.input-wrap input{
+  width:100%;background:rgba(0,212,255,.04);
+  border:1px solid rgba(0,212,255,.2);
+  border-radius:10px;padding:13px 44px 13px 44px;
+  color:var(--text);font-size:.9rem;font-family:inherit;outline:none;
+  transition:border-color .25s,box-shadow .25s,background .25s;
+}
+.input-wrap input::placeholder{color:rgba(90,122,153,.6)}
+.input-wrap input:focus{
+  border-color:var(--neon);
+  background:rgba(0,212,255,.07);
+  box-shadow:0 0 0 3px rgba(0,212,255,.1),0 0 20px rgba(0,212,255,.08);
+}
+.input-icon{
+  position:absolute;left:14px;font-size:1rem;color:var(--muted);pointer-events:none;
+  transition:color .25s;
+}
+.input-wrap:focus-within .input-icon{color:var(--neon)}
+.eye-btn{
+  position:absolute;right:12px;background:none;border:none;cursor:pointer;
+  color:var(--muted);font-size:1rem;padding:4px;transition:color .2s;
+}
+.eye-btn:hover{color:var(--neon)}
+
+/* ═══════════════════════════════════════════════════════
+   CHECKBOX ROW
+═══════════════════════════════════════════════════════ */
+.row{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;font-size:.82rem}
+.checkbox-wrap{display:flex;align-items:center;gap:9px;cursor:pointer;color:var(--muted)}
+.checkbox-wrap input[type=checkbox]{
+  width:16px;height:16px;accent-color:var(--neon);cursor:pointer;
+}
+.forgot{color:var(--neon);text-decoration:none;font-size:.82rem;transition:text-shadow .2s}
+.forgot:hover{text-shadow:0 0 12px var(--neon)}
+
+/* ═══════════════════════════════════════════════════════
+   BUTTON
+═══════════════════════════════════════════════════════ */
+.btn-login{
+  width:100%;padding:15px;border:none;border-radius:10px;cursor:pointer;
+  font-size:.92rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  background:linear-gradient(135deg,#0090cc,#00D4FF,#00FF94);
+  background-size:200% 200%;background-position:0% 50%;
+  color:#0A0F1F;position:relative;overflow:hidden;
+  transition:background-position .4s,box-shadow .3s,transform .15s;
+  box-shadow:0 0 20px rgba(0,212,255,.25);
+}
+.btn-login:hover{
+  background-position:100% 50%;
+  box-shadow:0 0 40px rgba(0,212,255,.5),0 8px 30px rgba(0,212,255,.2);
+  transform:translateY(-2px);
+}
+.btn-login:active{transform:translateY(0)}
+.btn-login .ripple{
+  position:absolute;border-radius:50%;
+  background:rgba(255,255,255,.25);transform:scale(0);
+  animation:ripple .6s linear;pointer-events:none;
+}
+@keyframes ripple{to{transform:scale(4);opacity:0}}
+.btn-login.loading{pointer-events:none;opacity:.8}
+.btn-login .btn-text{display:flex;align-items:center;justify-content:center;gap:8px}
+.spinner{width:16px;height:16px;border:2px solid rgba(10,15,35,.3);border-top-color:#0A0F1F;border-radius:50%;animation:spin .7s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ═══════════════════════════════════════════════════════
+   ERROR
+═══════════════════════════════════════════════════════ */
+.error-msg{
+  background:rgba(255,76,106,.1);border:1px solid rgba(255,76,106,.3);
+  border-radius:8px;padding:10px 14px;font-size:.8rem;color:var(--danger);
+  margin-bottom:16px;display:none;align-items:center;gap:8px;
+}
+
+/* ═══════════════════════════════════════════════════════
+   DIVIDER
+═══════════════════════════════════════════════════════ */
+.divider{display:flex;align-items:center;gap:12px;margin:22px 0;color:var(--muted);font-size:.75rem}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(0,212,255,.12)}
+
+/* ═══════════════════════════════════════════════════════
+   SIGNUP
+═══════════════════════════════════════════════════════ */
+.signup-row{text-align:center;font-size:.82rem;color:var(--muted)}
+.signup-row a{color:var(--neon);text-decoration:none;font-weight:600;transition:text-shadow .2s}
+.signup-row a:hover{text-shadow:0 0 12px var(--neon)}
+
+/* ═══════════════════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════════════════ */
+.card-footer{
+  margin-top:28px;padding-top:18px;border-top:1px solid rgba(0,212,255,.08);
+  display:flex;justify-content:center;gap:20px;
+}
+.badge{
+  display:flex;align-items:center;gap:5px;font-size:.68rem;color:var(--muted);
+  background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.1);
+  border-radius:6px;padding:4px 10px;
+}
+.badge span{font-size:.8rem}
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════ */
+@media(max-width:480px){
+  .card{padding:36px 24px 30px}
+  .brand h1{font-size:1.6rem}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="scan-line"></div>
+
+<div class="page">
+  <div class="card">
+
+    <!-- Logo -->
+    <div class="logo-wrap">
+      <div class="shield">🛡️</div>
+      <div class="brand">
+        <h1>PhishBot</h1>
+        <p>AI-Powered Phishing Detection Chatbot</p>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="status-bar">
+      <div class="status-dot"></div>
+      <span>Secure Connection Active &nbsp;·&nbsp; TLS 1.3 Encrypted &nbsp;·&nbsp; SOC Portal v2.4</span>
+    </div>
+
+    <!-- Error -->
+    <div class="error-msg" id="errorMsg">⚠️ <span id="errorText">Invalid credentials. Please try again.</span></div>
+
+    <!-- Form -->
+    <form id="loginForm" autocomplete="off" novalidate>
+
+      <div class="field">
+        <label>Email / Username</label>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input type="text" id="username" placeholder="analyst@soc.io" required/>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" id="password" placeholder="Enter your password" required/>
+          <button type="button" class="eye-btn" id="eyeBtn" aria-label="Toggle password">👁️</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="checkbox-wrap">
+          <input type="checkbox" id="rememberMe"/>
+          Remember me
+        </label>
+        <a href="#" class="forgot" onclick="return false">Forgot Password?</a>
+      </div>
+
+      <button type="submit" class="btn-login" id="loginBtn">
+        <div class="btn-text">
+          <div class="spinner" id="spinner"></div>
+          <span id="btnLabel">🔐 &nbsp;Secure Login</span>
+        </div>
+      </button>
+
+    </form>
+
+    <div class="divider">OR</div>
+    <div class="signup-row">New to PhishBot? &nbsp;<a href="#" onclick="return false">Create Account</a></div>
+
+    <div class="card-footer">
+      <div class="badge"><span>🔒</span> 256-bit SSL</div>
+      <div class="badge"><span>🛡️</span> SOC 2 Compliant</div>
+      <div class="badge"><span>✅</span> ISO 27001</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════
+   CANVAS — Grid + Particles
+══════════════════════════════════════════ */
+const canvas = document.getElementById('bg-canvas');
+const ctx    = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize(){
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Grid
+function drawGrid(){
+  ctx.strokeStyle = 'rgba(0,212,255,0.045)';
+  ctx.lineWidth   = 1;
+  const step = 50;
+  for(let x=0;x<W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  for(let y=0;y<H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+}
+
+// Particles
+class Particle{
+  constructor(){this.reset(true)}
+  reset(init=false){
+    this.x  = Math.random()*W;
+    this.y  = init ? Math.random()*H : H+10;
+    this.r  = Math.random()*1.8+.5;
+    this.vy = -(Math.random()*.4+.15);
+    this.vx = (Math.random()-.5)*.3;
+    this.a  = Math.random()*.7+.2;
+    this.da = (Math.random()*.003+.001)*(Math.random()<.5?1:-1);
+  }
+  update(){
+    this.x+=this.vx; this.y+=this.vy; this.a+=this.da;
+    if(this.a<.05||this.a>1){this.da*=-1}
+    if(this.y<-10)this.reset();
+  }
+  draw(){
+    ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,212,255,${this.a})`;ctx.fill();
+  }
+}
+
+function initParticles(){
+  particles=[];
+  const count = Math.floor(W*H/14000);
+  for(let i=0;i<count;i++) particles.push(new Particle());
+}
+initParticles();
+window.addEventListener('resize',initParticles);
+
+function animate(){
+  ctx.clearRect(0,0,W,H);
+  // radial glow
+  const grd=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,W*.7);
+  grd.addColorStop(0,'rgba(0,212,255,0.04)');
+  grd.addColorStop(1,'transparent');
+  ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+
+  drawGrid();
+  particles.forEach(p=>{p.update();p.draw()});
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* ══════════════════════════════════════════
+   RIPPLE
+══════════════════════════════════════════ */
+document.getElementById('loginBtn').addEventListener('click',function(e){
+  const btn=this, rect=btn.getBoundingClientRect();
+  const r=document.createElement('span');
+  r.className='ripple';
+  const size=Math.max(rect.width,rect.height);
+  r.style.cssText=`width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+  btn.appendChild(r);
+  r.addEventListener('animationend',()=>r.remove());
+});
+
+/* ══════════════════════════════════════════
+   PASSWORD TOGGLE
+══════════════════════════════════════════ */
+const pwdInput = document.getElementById('password');
+const eyeBtn   = document.getElementById('eyeBtn');
+let pwdVisible = false;
+eyeBtn.addEventListener('click',()=>{
+  pwdVisible=!pwdVisible;
+  pwdInput.type = pwdVisible ? 'text' : 'password';
+  eyeBtn.textContent = pwdVisible ? '🙈' : '👁️';
+});
+
+/* ══════════════════════════════════════════
+   LOGIN LOGIC
+   Demo credentials: admin / phishbot123
+══════════════════════════════════════════ */
+const USERS = {
+  'admin':           'phishbot123',
+  'analyst@soc.io':  'phishbot123',
+};
+
+const form    = document.getElementById('loginForm');
+const errBox  = document.getElementById('errorMsg');
+const errText = document.getElementById('errorText');
+const spinner = document.getElementById('spinner');
+const btnLbl  = document.getElementById('btnLabel');
+const loginBtn= document.getElementById('loginBtn');
+
+function showError(msg){
+  errText.textContent=msg;
+  errBox.style.display='flex';
+  errBox.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'translateY(0)'}],{duration:250,fill:'forwards'});
+}
+function hideError(){errBox.style.display='none'}
+
+form.addEventListener('submit',async(e)=>{
+  e.preventDefault();
+  hideError();
+
+  const user = document.getElementById('username').value.trim();
+  const pass = document.getElementById('password').value;
+
+  if(!user){showError('Please enter your email or username.');return}
+  if(!pass){showError('Please enter your password.');return}
+
+  // loading state
+  loginBtn.classList.add('loading');
+  spinner.style.display='block';
+  btnLbl.textContent='Authenticating…';
+
+  // simulate network delay
+  await new Promise(r=>setTimeout(r,1600));
+
+  if(USERS[user] && USERS[user]===pass){
+    btnLbl.textContent='✅  Access Granted';
+    spinner.style.display='none';
+    loginBtn.style.background='linear-gradient(135deg,#00FF94,#00D4FF)';
+    setTimeout(()=>{ window.location.href='dashboard.html'; },700);
+  } else {
+    loginBtn.classList.remove('loading');
+    spinner.style.display='none';
+    btnLbl.innerHTML='🔐 &nbsp;Secure Login';
+    showError('Invalid credentials. Use admin / phishbot123 for demo.');
+  }
+});
+</script>
+</body>
+</html>
